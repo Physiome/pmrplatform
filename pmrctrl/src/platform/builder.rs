@@ -4,7 +4,7 @@ use std::{
     fs,
 };
 use clap::{ArgAction, Parser};
-use pmrac::platform::Builder as ACPlatformBuilder;
+use pmrac::platform::Conf as PmracConf;
 use pmrcore::{
     index::{
         traits::{IndexBackend, IndexDBBackend},
@@ -19,21 +19,11 @@ use pmrdb::{
     Backend,
     ConnectorOption,
 };
-use pmrrbac::Builder as PmrRbacBuilder;
 
 use super::Platform;
 
 #[derive(Clone, Debug, Default, Parser)]
 pub struct Builder {
-    #[clap(
-        long,
-        value_name = "PMR_ANONYMOUS_READER",
-        env = "PMR_ANONYMOUS_READER",
-        action = ArgAction::Set,
-        default_value_t = true,
-        default_missing_value = "true",
-    )]
-    pub pmr_anonymous_reader: bool,
     #[clap(
         long,
         value_name = "PMR_AUTO_CREATE_DB",
@@ -47,8 +37,8 @@ pub struct Builder {
     pub pmr_data_root: String,
     #[clap(long, value_name = "PMR_REPO_ROOT", env = "PMR_REPO_ROOT")]
     pub pmr_repo_root: String,
-    #[clap(long, value_name = "PMRAC_DB_URL", env = "PMRAC_DB_URL")]
-    pub pmrac_db_url: String,
+    #[clap(flatten)]
+    pub pmrac_conf: PmracConf,
     #[clap(long, value_name = "PMRAPP_DB_URL", env = "PMRAPP_DB_URL")]
     pub pmrapp_db_url: String,
     #[clap(long, value_name = "PMRPC_DB_URL", env = "PMRPC_DB_URL")]
@@ -65,7 +55,7 @@ impl Builder {
     }
 
     pub fn pmr_anonymous_reader(mut self, value: bool) -> Self {
-        self.pmr_anonymous_reader = value;
+        self.pmrac_conf.pmr_anonymous_reader = value;
         self
     }
 
@@ -85,7 +75,7 @@ impl Builder {
     }
 
     pub fn pmrac_db_url(mut self, value: String) -> Self {
-        self.pmrac_db_url = value;
+        self.pmrac_conf.pmrac_db_url = value;
         self
     }
 
@@ -105,19 +95,7 @@ impl Builder {
     }
 
     pub async fn build(self) -> Result<Platform, Box<dyn Error + Send + Sync>> {
-        let ac_platform = ACPlatformBuilder::new()
-            .boxed_ac_platform(
-                Backend::ac(
-                    ConnectorOption::from(&self.pmrac_db_url)
-                        .auto_create_db(self.pmr_auto_create_db)
-                )
-                    .await?
-            )
-            .pmrrbac_builder(
-                PmrRbacBuilder::new()
-                    .anonymous_reader(self.pmr_anonymous_reader)
-            )
-            .build();
+        let ac_platform = self.pmrac_conf.build().await?;
         let mc_platform = Backend::mc(
             ConnectorOption::from(&self.pmrapp_db_url)
                 .auto_create_db(self.pmr_auto_create_db)

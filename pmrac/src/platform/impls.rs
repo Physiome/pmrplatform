@@ -14,6 +14,10 @@ use pmrcore::{
     },
     platform::ACPlatform
 };
+use pmrdb::{
+    Backend,
+    ConnectorOption,
+};
 use pmrrbac::Builder as PmrRbacBuilder;
 use std::sync::Arc;
 
@@ -32,6 +36,44 @@ use crate::{
 };
 
 use super::*;
+
+impl Conf {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn pmr_anonymous_reader(mut self, value: bool) -> Self {
+        self.pmr_anonymous_reader = value;
+        self
+    }
+
+    pub fn pmrac_auto_create_db(mut self, value: bool) -> Self {
+        self.pmrac_auto_create_db = value;
+        self
+    }
+
+    pub fn pmrac_db_url(mut self, value: String) -> Self {
+        self.pmrac_db_url = value;
+        self
+    }
+
+    pub async fn build(self) -> Result<Platform, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(Builder::new()
+            .boxed_ac_platform(
+                Backend::ac(
+                    ConnectorOption::from(&self.pmrac_db_url)
+                        .auto_create_db(self.pmrac_auto_create_db)
+                )
+                    .await?
+            )
+            .pmrrbac_builder(
+                PmrRbacBuilder::new()
+                    .anonymous_reader(self.pmr_anonymous_reader)
+            )
+            .build()
+        )
+    }
+}
 
 impl Builder {
     pub fn new() -> Self {

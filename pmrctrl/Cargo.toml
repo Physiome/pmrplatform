@@ -11,7 +11,7 @@ dotenvy = { workspace = true }
 futures = { workspace = true }
 log = { workspace = true, features = ["std", "serde"] }
 parking_lot = { workspace = true }
-pmrac = { workspace = true }
+pmrac = { workspace = true, features = ["clap"] }
 pmrcore = { workspace = true }
 pmrdb = { workspace = true }
 pmrmodel = { workspace = true }

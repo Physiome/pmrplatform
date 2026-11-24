@@ -4,7 +4,7 @@ use clap::{
 };
 use pmrac::{
     password::Password,
-    platform::Builder as PlatformBuilder,
+    platform::Conf,
     Platform,
 };
 use pmrcore::ac::{
@@ -13,16 +13,14 @@ use pmrcore::ac::{
     workflow::State,
     traits::Enforcer,
 };
-use pmrdb::{Backend, ConnectorOption};
-use pmrrbac::Builder as PmrRbacBuilder;
 use std::time::Instant;
 
 #[derive(Debug, Parser)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
-    #[clap(long, value_name = "PMRAC_DB_URL", env = "PMRAC_DB_URL")]
-    pmrac_db_url: String,
+    #[clap(flatten)]
+    conf: Conf,
     #[clap(short = 'v', long = "verbose", action = clap::ArgAction::Count)]
     verbose: u8,
 }
@@ -157,20 +155,10 @@ async fn main() -> anyhow::Result<()> {
         .init()
         .unwrap();
 
-    let platform = PlatformBuilder::new()
-        .boxed_ac_platform(
-            Backend::ac(
-                ConnectorOption::from(args.pmrac_db_url)
-                    .auto_create_db(true)
-            )
-                .await
-                .map_err(anyhow::Error::from_boxed)?
-        )
-        .pmrrbac_builder(
-            PmrRbacBuilder::new()
-                .anonymous_reader(true)
-        )
-        .build();
+    let platform = args.conf
+        .build()
+        .await
+        .map_err(anyhow::Error::from_boxed)?;
 
     match args.command {
         Commands::User { cmd } => {

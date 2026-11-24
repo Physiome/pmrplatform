@@ -53,6 +53,9 @@ casbin = [
     "dep:casbin",
     "pmrrbac/casbin",
 ]
+clap = [
+    "dep:clap",
+]
 sqlite = [
     "pmrdb/sqlite",
 ]
