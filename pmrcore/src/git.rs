@@ -34,4 +34,4 @@ pub struct IdCommitRef<'a> {
 }
 
 mod impls;
-mod util;
+pub mod util;

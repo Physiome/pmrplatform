@@ -8,6 +8,9 @@ pub struct TreeEntryInfo {
     pub kind: String,
     pub id: String,
     pub name: String,
+    #[serde(default = "i64::default")]
+    pub timestamp: i64,
+    pub file_info: Option<FileInfo>,
 }
 
 #[cfg_attr(feature="utoipa", derive(utoipa::ToSchema))]

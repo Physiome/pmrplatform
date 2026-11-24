@@ -6,7 +6,7 @@ const BYTES_TO_CHECK: usize = 8000;
 
 // roughly implements `git_str_is_binary` from `libgit2`, skipped the
 // UTF BOM detection for now...
-pub(crate) fn is_binary(data: &[u8]) -> bool {
+pub fn is_binary(data: &[u8]) -> bool {
     match data[..min(data.len(), BYTES_TO_CHECK)]
         .iter()
         .try_fold((0, 0), |(printable, nonprintable), &c| {

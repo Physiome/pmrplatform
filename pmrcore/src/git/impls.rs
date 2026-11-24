@@ -180,6 +180,9 @@ fn obj_tree_to_treeinfo(git_object: &Object) -> TreeInfo {
             kind: entry.mode.as_str().to_string(),
             id: entry.oid.to_string(),
             name: entry.filename.to_string(),
+            // TODO The `pmrrepo` new api will implement this.
+            timestamp: 0,
+            file_info: None,
         }).collect(),
     }
 }
@@ -200,6 +203,9 @@ fn objd_tree_to_treeinfo(git_object: &ObjectDetached) -> TreeInfo {
             kind: entry.mode.as_str().to_string(),
             id: entry.oid.to_string(),
             name: entry.filename.to_string(),
+            // TODO The `pmrrepo` new api will implement this.
+            timestamp: 0,
+            file_info: None,
         }).collect(),
     }
 }
