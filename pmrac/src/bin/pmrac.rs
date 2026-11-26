@@ -11,9 +11,15 @@ use pmrcore::ac::{
     agent::Agent,
     role::Role,
     workflow::State,
-    traits::Enforcer,
 };
-use std::time::Instant;
+#[cfg(feature = "casbin")]
+use pmrcore::ac::traits::Enforcer;
+#[cfg(feature = "github")]
+use std::net::SocketAddr;
+use std::{
+    collections::HashMap,
+    time::Instant,
+};
 
 #[derive(Debug, Parser)]
 struct Cli {
@@ -67,6 +73,12 @@ enum UserCmd {
     Status {
         name: String,
     },
+    #[cfg(feature = "github")]
+    #[command(arg_required_else_help = true)]
+    Github {
+        #[clap(long, value_name = "BIND_ADDR", env = "BIND_ADDR")]
+        bind_addr: SocketAddr,
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -178,8 +190,8 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn parse_user<'p>(
-    platform: &'p Platform,
+async fn parse_user(
+    platform: &Platform,
     arg: UserCmd,
 ) -> anyhow::Result<()> {
     match arg {
@@ -214,6 +226,10 @@ async fn parse_user<'p>(
                     .join(", ");
                 println!("role(s) granted for '{res}': [{role}]");
             }
+        }
+        #[cfg(feature = "github")]
+        UserCmd::Github { bind_addr } => {
+            github(platform.clone(), bind_addr).await?;
         }
     }
     Ok(())
@@ -410,5 +426,107 @@ async fn parse_policy<'p>(
             }
         }
     }
+    Ok(())
+}
+
+#[cfg(feature = "github")]
+async fn github(platform: Platform, addr: SocketAddr) -> anyhow::Result<()> {
+    use axum::{
+        extract::{Extension, Request},
+        http::StatusCode,
+        response::{IntoResponse, Response},
+        routing::get,
+        Router,
+    };
+    use tokio::sync::watch;
+
+    #[derive(Clone)]
+    struct ShutdownSender(watch::Sender<bool>);
+
+    // This is a simple reference implementation that only deals with pmrac's `Platform` and not the
+    // comprehensive `pmrctrl`'s Platform, though this should be enough to get started.
+    async fn oauth_handler(
+        platform: Extension<Platform>,
+        tx: Extension<ShutdownSender>,
+        request: Request,
+    ) -> Response {
+        let _ = tx.0.0.send(true);
+        let app = match platform.github_app() {
+            Ok(app) => app,
+            Err(e) => {
+                log::error!("error calling oauth_handler: {e}");
+                return (StatusCode::INTERNAL_SERVER_ERROR, "").into_response()
+            }
+        };
+        let query = match serde_urlencoded::from_str::<HashMap<String, String>>(
+            request.uri().query().unwrap_or_default(),
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                log::error!("failed to parse incoming query: {e}");
+                return (StatusCode::FORBIDDEN, "").into_response()
+            }
+        };
+
+        let code = if let Some(code) = query.get("code") {
+            code
+        } else {
+            log::error!("no code param was provided to oauth_handler");
+            return (StatusCode::FORBIDDEN, "").into_response()
+        };
+        log::info!("received code: {code}");
+
+        let token_session = match app.make_token_session(code).await {
+            Ok(v) => v,
+            Err(e) => {
+                log::error!("failed to exchange for access token: {e}");
+                return (StatusCode::FORBIDDEN, "").into_response()
+            }
+        };
+        log::info!("exchanged code for token_session: {token_session:?}");
+
+        match token_session.get_user().await {
+            Ok(user) => {
+                println!("hello {}, your email is {:?}", user.login, user.email);
+            }
+            Err(_) => log::error!("failed to get user"),
+        }
+        (StatusCode::OK, "").into_response()
+    }
+
+    let app = platform.github_app()?;
+    let session = app.make_session()?;
+
+    let (tx, rx) = watch::channel(false);
+
+    let router = Router::new()
+        .route("/login/oauth", get(oauth_handler))
+        .layer(Extension(platform.clone()))
+        .layer(Extension(ShutdownSender(tx)));
+
+    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
+    log::info!("listening on http://{addr}");
+    println!("Please go to <{}> to login with GitHub", app.login_link());
+    axum::serve(listener, router.into_make_service())
+        .with_graceful_shutdown({
+            let rx = rx.clone();
+            move || {
+                let mut rx = rx.clone();
+                async move {
+                    let ctrl_c = async {
+                        tokio::signal::ctrl_c()
+                            .await
+                            .expect("failed to install Ctrl+C handler");
+                    };
+                    tokio::select! {
+                        _ = ctrl_c => log::info!("user triggered shutdown"),
+                        _ = rx.changed() => log::info!("oauth_handler triggered shutdown"),
+                    }
+                }
+            }
+        }())
+        .await
+        .unwrap();
+
     Ok(())
 }

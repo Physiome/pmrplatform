@@ -9,18 +9,24 @@ edition = "2024"
 async-trait = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
 argon2 = { workspace = true, features = ["std"] }
+axum = { workspace = true, optional = true }
 axum-login = { workspace = true, optional = true }
+camino = { workspace = true, optional = true }
 casbin = { workspace = true, optional = true }
 chrono = { workspace = true }
 clap = { workspace = true, features = ["derive", "env"], optional = true }
 dotenvy = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
+jsonwebtoken = { workspace = true, features = ["aws_lc_rs", "use_pem"], optional = true }
 log = { workspace = true }
 pmrcore = { workspace = true, features = [ "display", "server" ] }
 pmrdb = { workspace = true }
 pmrmodel = { workspace = true, optional = true }
 pmrrbac = { workspace = true }
+reqwest = { workspace = true, features = ["form", "json"], optional = true }
+serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+serde_urlencoded = { workspace = true, optional = true }
 stderrlog = { workspace = true, optional = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["fs", "io-util", "macros", "rt", "rt-multi-thread"] }
@@ -55,6 +61,14 @@ casbin = [
 ]
 clap = [
     "dep:clap",
+]
+github = [
+    "dep:axum",
+    "dep:camino",
+    "dep:jsonwebtoken",
+    "dep:reqwest",
+    "dep:serde",
+    "dep:serde_urlencoded",
 ]
 sqlite = [
     "pmrdb/sqlite",

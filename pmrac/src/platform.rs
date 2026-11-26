@@ -7,6 +7,9 @@ use pmrcore::{
 use pmrrbac::Builder as PmrRbacBuilder;
 use std::sync::Arc;
 
+#[cfg(feature = "github")]
+mod github;
+
 /// A high level builder to construct a pmrac [`Platform`].
 #[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "clap", derive(Parser))]
@@ -31,6 +34,9 @@ pub struct Conf {
     pub pmrac_auto_create_db: bool,
     #[cfg_attr(feature = "clap", clap(long, value_name = "PMRAC_DB_URL", env = "PMRAC_DB_URL"))]
     pub pmrac_db_url: String,
+    #[cfg(feature = "github")]
+    #[cfg_attr(feature = "clap", clap(flatten))]
+    pub github_conf: github::GitHubConf,
 }
 
 /// A low level builder to construct a pmrac [`Platform`].
@@ -42,6 +48,8 @@ pub struct Builder {
     password_autopurge: bool,
     pmrrbac_builder: PmrRbacBuilder,
     session_factory: SessionFactory,
+    #[cfg(feature = "github")]
+    github_conf: github::GitHubConf,
 }
 
 struct PlatformInner {
@@ -49,6 +57,8 @@ struct PlatformInner {
     password_autopurge: bool,
     pmrrbac_builder: PmrRbacBuilder,
     session_factory: SessionFactory,
+    #[cfg(feature = "github")]
+    github_conf: github::GitHubConf,
 }
 
 /// The pmrac [`Platform`].

@@ -37,6 +37,9 @@ use crate::{
 
 use super::*;
 
+#[cfg(feature = "github")]
+mod github;
+
 impl Conf {
     pub fn new() -> Self {
         Self::default()
@@ -58,20 +61,23 @@ impl Conf {
     }
 
     pub async fn build(self) -> Result<Platform, Box<dyn std::error::Error + Send + Sync>> {
-        Ok(Builder::new()
+        let mut builder = Builder::new()
             .boxed_ac_platform(
                 Backend::ac(
                     ConnectorOption::from(&self.pmrac_db_url)
                         .auto_create_db(self.pmrac_auto_create_db)
                 )
-                    .await?
+                .await?
             )
             .pmrrbac_builder(
                 PmrRbacBuilder::new()
                     .anonymous_reader(self.pmr_anonymous_reader)
-            )
-            .build()
-        )
+            );
+
+        #[cfg(feature = "github")]
+        builder.github_conf(self.github_conf);
+
+        Ok(builder.build())
     }
 }
 
@@ -115,6 +121,8 @@ impl Builder {
             password_autopurge: self.password_autopurge,
             pmrrbac_builder: self.pmrrbac_builder,
             session_factory: self.session_factory,
+            #[cfg(feature = "github")]
+            github_conf: self.github_conf,
         }))
     }
 }
@@ -156,6 +164,8 @@ impl Platform {
         password: &str,
     ) -> Result<User, Error> {
         // TODO login can be email also
+        // TODO alternative providers (e.g. GitHub) _will_ be an email, users will need to be matched
+        // to an email.
         let user = self.0.ac_platform.get_user_by_name(login).await?
             .ok_or(AuthenticationError::UnknownUser)?;
         self.verify_user_id_password(user.id, password).await?;
