@@ -10,6 +10,7 @@ use crate::{
             ResourceBackend,
             SessionBackend,
             UserBackend,
+            UserEmailBackend,
         },
     },
 };
@@ -24,6 +25,7 @@ use crate::{
 pub trait ACPlatform: PolicyBackend
     + ResourceBackend
     + UserBackend
+    + UserEmailBackend
     + SessionBackend
 
     + PlatformCore
@@ -40,6 +42,7 @@ pub trait RawACPlatform: ACPlatform + RawPlatform {}
 impl<P: PolicyBackend
     + ResourceBackend
     + UserBackend
+    + UserEmailBackend
     + SessionBackend
 
     + PlatformCore

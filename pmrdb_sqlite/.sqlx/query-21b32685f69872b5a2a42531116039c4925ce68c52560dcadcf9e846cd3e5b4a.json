@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\nDELETE FROM\n    user_email_bindreq\nWHERE\n    id = ?1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "21b32685f69872b5a2a42531116039c4925ce68c52560dcadcf9e846cd3e5b4a"
+}

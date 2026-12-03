@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "\nSELECT\n    token\nFROM\n    user_email_bindreq\nWHERE\n    id = ?1 AND origin_user_id = ?2 AND email = ?3\nORDER BY id DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "token",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "dd99c1b6fbcf667e0dabd4b239727535b7514bb6d941ac37b6bb9a8240ebfef3"
+}

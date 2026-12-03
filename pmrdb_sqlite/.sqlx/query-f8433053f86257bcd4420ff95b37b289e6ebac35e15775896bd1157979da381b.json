@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\nDELETE FROM\n    user_email\nWHERE\n    user_id = ?1 AND email = ?2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "f8433053f86257bcd4420ff95b37b289e6ebac35e15775896bd1157979da381b"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\nINSERT INTO user_email (\n    user_id,\n    email\n)\nVALUES ( ?1, ?2 )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "02260c7c0af05e0dd074d707fecdbd7c40df5460aa43040385ed178d9ea45c0d"
+}

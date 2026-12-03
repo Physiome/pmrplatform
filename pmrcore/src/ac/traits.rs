@@ -8,7 +8,10 @@ use super::{
         Session,
         SessionToken,
     },
-    user::User,
+    user::{
+        User,
+        UserEmail,
+    },
     workflow::State,
 };
 
@@ -39,6 +42,88 @@ pub trait UserBackend {
         &self,
         user_id: i64,
     ) -> Result<(), BackendError>;
+}
+
+#[async_trait]
+pub trait UserEmailBackend {
+    /// Add a user email request.
+    async fn add_user_email_request(
+        &self,
+        user_id: i64,
+        email: &str,
+        origin: &str,
+        token: &str,
+    ) -> Result<i64, BackendError>;
+    /// Remove a user email request.
+    async fn remove_user_email_request(
+        &self,
+        id: i64,
+    ) -> Result<bool, BackendError>;
+    /// Get the token associated with the user's email request by the request's id, user's id and email.
+    async fn get_user_email_request_token(
+        &self,
+        id: i64,
+        user_id: i64,
+        email: &str,
+    ) -> Result<Option<String>, BackendError>;
+    /// Add a user email.
+    async fn add_user_email(
+        &self,
+        user_id: i64,
+        email: &str,
+    ) -> Result<i64, BackendError>;
+    /// Remove a user email.
+    async fn remove_user_email(
+        &self,
+        user_id: i64,
+        email: &str,
+    ) -> Result<bool, BackendError>;
+    /// Get email addresses associated with users.
+    async fn get_user_email_addresses(
+        &self,
+        user_id: i64,
+    ) -> Result<Vec<UserEmail>, BackendError>;
+    async fn get_user_by_email_address(
+        &self,
+        email: &str,
+    ) -> Result<Option<User>, BackendError>;
+
+    /// Process the email request with the provided values.  The outcome are:
+    ///
+    /// `Ok(None)` - Invalid request.
+    /// `Ok(Some(true))` - Request granted, email address associated with the user.
+    /// `Ok(Some(false))` - Request rejected, email address NOT associated with the user.
+    ///
+    /// An error indicates issue with backend.
+    async fn process_email_request(
+        &self,
+        id: i64,
+        user_id: i64,
+        email: &str,
+        req_token: &str,
+    ) -> Result<Option<bool>, BackendError> {
+        let stored_token = self.get_user_email_request_token(id, user_id, email).await?;
+        // Provided token not matched with stored token, not authorized.
+        if Some(req_token) != stored_token.as_deref() {
+            // Remove the token after a certain count? TBD.
+            // self.remove_user_email_request(id).await?;
+            return Ok(None);
+        }
+        // Simply check first before attempting to `add_user_email` as this will provide the correct response,
+        // while also avoiding the constraint imposed by the underlying schema.
+        if let Some(user) = self.get_user_by_email_address(email).await? {
+            let same_user_id = user.id == user_id;
+            if same_user_id {
+                // Same user tried to add the same email address they already had, do nothing and drop the
+                // request.
+                self.remove_user_email_request(id).await?;
+            }
+            return Ok(Some(same_user_id));
+        }
+        let id = self.add_user_email(user_id, email).await?;
+        self.remove_user_email_request(id).await?;
+        Ok(Some(true))
+    }
 }
 
 #[async_trait]

@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "\nSELECT\n    'user'.id,\n    'user'.name,\n    'user'.created_ts\nFROM\n    'user'\nJOIN\n    'user_email' ON 'user'.id == user_email.user_id\nWHERE\n    email = ?1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "created_ts",
+        "ordinal": 2,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2782f088ce974d4440db97973b69a81702bde1af6ffd518994d27913a7dd07bd"
+}

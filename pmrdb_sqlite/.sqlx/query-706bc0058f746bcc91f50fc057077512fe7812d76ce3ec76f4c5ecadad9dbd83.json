@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\nINSERT INTO user_email_bindreq (\n    email,\n    origin_user_id,\n    origin,\n    token,\n    created_ts\n)\nVALUES ( ?1, ?2, ?3, ?4, ?5 )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "706bc0058f746bcc91f50fc057077512fe7812d76ce3ec76f4c5ecadad9dbd83"
+}
