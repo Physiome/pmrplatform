@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\nINSERT INTO user_ext_link (\n    user_id,\n    ext_provider,\n    ext_user_id,\n    created_ts\n)\nVALUES ( ?1, ?2, ?3, ?4 )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "c51cd0d12571229ee3a36710e930605d0f430343987a214152a60dd9e5e0335d"
+}

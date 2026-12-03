@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\nDELETE FROM\n    user_ext_link\nWHERE\n    user_id = ?1 AND ext_provider = ?2 AND ext_user_id = ?3\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "0170b3a2b9c70f3bc5a93c26a8726788c8410093c896ea1a3919160891e9b97f"
+}

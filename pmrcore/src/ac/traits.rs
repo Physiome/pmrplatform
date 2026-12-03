@@ -11,6 +11,7 @@ use super::{
     user::{
         User,
         UserEmail,
+        UserExtLink,
     },
     workflow::State,
 };
@@ -124,6 +125,31 @@ pub trait UserEmailBackend {
         self.remove_user_email_request(id).await?;
         Ok(Some(true))
     }
+}
+
+#[async_trait]
+pub trait UserExtLinkBackend {
+    async fn link_ext_user(
+        &self,
+        user_id: i64,
+        ext_provider: &str,
+        ext_user_id: &str,
+    ) -> Result<UserExtLink, BackendError>;
+    async fn get_user_ext_links(
+        &self,
+        user_id: i64,
+    ) -> Result<Vec<UserExtLink>, BackendError>;
+    async fn get_linked_ext_user(
+        &self,
+        ext_provider: &str,
+        ext_user_id: &str,
+    ) -> Result<Option<UserExtLink>, BackendError>;
+    async fn unlink_ext_user(
+        &self,
+        user_id: i64,
+        ext_provider: &str,
+        ext_user_id: &str,
+    ) -> Result<bool, BackendError>;
 }
 
 #[async_trait]

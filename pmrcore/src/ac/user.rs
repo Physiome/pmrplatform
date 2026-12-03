@@ -16,6 +16,15 @@ pub struct UserEmail {
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub struct UserExtLink {
+    pub id: i64,
+    pub user_id: i64,
+    pub ext_provider: String,
+    pub ext_user_id: String,
+    pub created_ts: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct UserPassword {
     pub id: i64,
     pub user_id: i64,
