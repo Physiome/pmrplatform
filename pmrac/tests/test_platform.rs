@@ -565,6 +565,61 @@ async fn authenticate_credentials_into_session() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[async_std::test]
+async fn create_via_external_provider() -> anyhow::Result<()> {
+    let platform = Builder::new()
+        .boxed_ac_platform(create_sqlite_backend().await?)
+        .build();
+
+    let ext_provider = "example_provider";
+    let ext_user_id = "1337";
+    let email_addrs = &[
+        "tester@example.com",
+        "tester@dev.example.com",
+    ];
+
+    // The provided external information isn't currently bound to any user.
+    assert!(matches!(
+        platform.authenticate_user_by_ext_link(ext_provider, ext_user_id).await,
+        Err(Error::Authentication(AuthenticationError::UnknownUser)),
+    ));
+    assert!(platform.get_linked_user_by_email_addresses(email_addrs).await?.is_none());
+
+    platform.create_user_by_ext_linked_email(
+        ext_provider,
+        ext_user_id,
+        email_addrs[0],
+    ).await?;
+
+    // Now the user should be bound.
+    let user = platform.authenticate_user_by_ext_link(ext_provider, ext_user_id).await?;
+    assert_eq!(user.name(), "tester@example.com");
+
+    Ok(())
+}
+
+#[async_std::test]
+async fn authenticate_via_external_provider() -> anyhow::Result<()> {
+    let platform = Builder::new()
+        .boxed_ac_platform(create_sqlite_backend().await?)
+        .build();
+
+    // Note the lack of password for this user.
+    let user = platform.create_user("user").await?;
+
+    let ext_provider = "example_provider";
+    let ext_user_id = "1337";
+
+    // Test linkage using the lower level APIs.
+    let backend = platform.backend();
+    backend.link_ext_user(user.id(), ext_provider, ext_user_id).await?;
+
+    platform.authenticate_user_by_ext_link(ext_provider, ext_user_id).await?;
+    assert_eq!(user.name(), "user");
+
+    Ok(())
+}
+
 #[test]
 fn test_send_sync_ctrl() {
     is_send_sync::<pmrac::Platform>();

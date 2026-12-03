@@ -163,13 +163,53 @@ impl Platform {
         login: &str,
         password: &str,
     ) -> Result<User, Error> {
-        // TODO login can be email also
-        // TODO alternative providers (e.g. GitHub) _will_ be an email, users will need to be matched
-        // to an email.
         let user = self.0.ac_platform.get_user_by_name(login).await?
             .ok_or(AuthenticationError::UnknownUser)?;
         self.verify_user_id_password(user.id, password).await?;
         Ok(User::new(self.clone(), user))
+    }
+
+    pub async fn authenticate_user_by_ext_link(
+        &self,
+        ext_provider: impl AsRef<str>,
+        ext_user_id: impl AsRef<str>,
+    ) -> Result<User, Error> {
+        let link = self.0.ac_platform.get_linked_ext_user(ext_provider.as_ref(), ext_user_id.as_ref())
+            .await?
+            // TODO I guess leave this as an unknown user for now without an additional disambiguation.
+            .ok_or(AuthenticationError::UnknownUser)?;
+        let user = self.0.ac_platform.get_user_by_id(link.user_id).await?
+            // FIXME This probably should be a DB error due to underlying constraints?
+            .ok_or(AuthenticationError::UnknownUser)?;
+        Ok(User::new(self.clone(), user))
+    }
+
+    pub async fn get_linked_user_by_email_addresses<I, S>(
+        &self,
+        email_addresses: I,
+    ) -> Result<Option<User>, Error>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        for eaddr in email_addresses.into_iter() {
+            if let Some(user) = self.0.ac_platform.get_user_by_email_address(eaddr.as_ref()).await? {
+                return Ok(Some(User::new(self.clone(), user)));
+            }
+        }
+        Ok(None)
+    }
+
+    pub async fn create_user_by_ext_linked_email(
+        &self,
+        ext_provider: impl AsRef<str>,
+        ext_user_id: impl AsRef<str>,
+        email_address: impl AsRef<str>,
+    ) -> Result<User, Error> {
+        let user = self.create_user(email_address.as_ref()).await?;
+        self.0.ac_platform.add_user_email(user.id(), email_address.as_ref()).await?;
+        self.0.ac_platform.link_ext_user(user.id(), ext_provider.as_ref(), ext_user_id.as_ref()).await?;
+        Ok(user)
     }
 
     pub async fn login_status(
