@@ -36,7 +36,7 @@ async fn basic_lifecycle(purge: bool) -> anyhow::Result<()> {
     ));
 
     let new_user = platform.create_user("admin").await?;
-    let admin = platform.get_user(new_user.id()).await?
+    let admin = platform.get_user_by_id(new_user.id()).await?
         .expect("admin wasn't created somehow");
     assert_eq!(admin.id(), new_user.id());
     assert_eq!(admin.name(), "admin");
@@ -147,7 +147,7 @@ async fn basic_lifecycle_no_autopurge() -> anyhow::Result<()> {
 async fn error_handling(purge: bool) -> anyhow::Result<()> {
     let platform = create_sqlite_platform(purge).await?;
     let new_user = platform.create_user("admin").await?;
-    let admin = platform.get_user(new_user.id()).await?
+    let admin = platform.get_user_by_id(new_user.id()).await?
         .expect("admin wasn't created somehow");
 
     platform.force_user_id_password(admin.id(), Password::Restricted).await?;
@@ -471,7 +471,7 @@ async fn sessions() -> anyhow::Result<()> {
 
     platform.new_user_session(
         // typically this is done as part of some login workflow
-        platform.get_user(user_id).await?
+        platform.get_user_by_id(user_id).await?
             .expect("user wasn't created somehow"),
         "localhost".to_string(),
     ).await?;
@@ -503,17 +503,17 @@ async fn multiple_sessions() -> anyhow::Result<()> {
     let user_id = user.id();
 
     let s1 = platform.new_user_session(
-        platform.get_user(user_id).await?
+        platform.get_user_by_id(user_id).await?
             .expect("user wasn't created somehow"),
         "site1".to_string()
     ).await?;
     let s2 = platform.new_user_session(
-        platform.get_user(user_id).await?
+        platform.get_user_by_id(user_id).await?
             .expect("user wasn't created somehow"),
         "site2".to_string()
     ).await?;
     let s3 = platform.new_user_session(
-        platform.get_user(user_id).await?
+        platform.get_user_by_id(user_id).await?
             .expect("user wasn't created somehow"),
         "site3".to_string()
     ).await?;
@@ -525,7 +525,7 @@ async fn multiple_sessions() -> anyhow::Result<()> {
     assert!(platform.load_session(s3.session().token).await.is_err());
 
     let s4 = platform.new_user_session(
-        platform.get_user(user_id).await?
+        platform.get_user_by_id(user_id).await?
             .expect("user wasn't created somehow"),
         "site4".to_string()
     ).await?;

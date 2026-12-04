@@ -141,7 +141,7 @@ impl Platform {
     ) -> Result<User, Error> {
         let id = self.0.ac_platform.add_user(name).await?;
         self.force_user_id_password(id, Password::New).await?;
-        Ok(self.get_user(id).await?
+        Ok(self.get_user_by_id(id).await?
             .expect("the user should have been created"))
     }
 
@@ -149,7 +149,7 @@ impl Platform {
     // platform directly and rarely will have to go through the user object, as
     // the user object should typically be acquired as part of the session for
     // the actual agent associated with that session.
-    pub async fn get_user(
+    pub async fn get_user_by_id(
         &self,
         id: i64,
     ) -> Result<Option<User>, Error> {
@@ -461,7 +461,7 @@ impl Platform {
     ) -> Result<Session, Error> {
         // TODO this could use a single SQL/API
         let session = self.0.ac_platform.load_session(token).await?;
-        let user = self.get_user(session.user_id).await?
+        let user = self.get_user_by_id(session.user_id).await?
             .ok_or(AuthenticationError::UnknownUser)?;
         Ok(Session::new(
             self.clone(),
