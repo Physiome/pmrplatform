@@ -9,8 +9,6 @@ pub enum Error {
     Password(#[from] PasswordError),
     #[error(transparent)]
     Authentication(#[from] AuthenticationError),
-    #[error("Misconfiguration Password")]
-    Misconfiguration,
     #[error(transparent)]
     Rbac(#[from] pmrrbac::error::Error),
 }
@@ -35,8 +33,10 @@ pub enum PasswordError {
 pub enum AuthenticationError {
     #[error(transparent)]
     Password(#[from] PasswordError),
-    #[error("Restricted")]
+    #[error("User is restricted")]
     Restricted,
-    #[error("UnknownUser")]
+    #[error("User is unknown")]
     UnknownUser,
+    #[error("User has a misconfigured password")]
+    MisconfiguredPassword,
 }

@@ -157,8 +157,8 @@ async fn error_handling(purge: bool) -> anyhow::Result<()> {
     ));
     platform.force_user_id_password(admin.id(), Password::Misconfigured).await?;
     assert!(matches!(
-        platform.new_user_id_password(admin.id(), "Misconfigured").await,
-        Err(Error::Misconfiguration),
+        platform.new_user_id_password(admin.id(), "Unsupported Value").await,
+        Err(Error::Authentication(e)) if e == AuthenticationError::MisconfiguredPassword,
     ));
 
     Ok(())

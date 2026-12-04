@@ -253,7 +253,7 @@ impl Platform {
                 ).await,
             Password::Hash(_) => Err(PasswordError::Existing)?,
             Password::Restricted => Err(AuthenticationError::Restricted)?,
-            _ => Err(Error::Misconfiguration),
+            _ => Err(AuthenticationError::MisconfiguredPassword)?,
         }
     }
 
