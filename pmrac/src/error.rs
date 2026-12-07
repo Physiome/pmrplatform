@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use thiserror::Error;
 
 #[non_exhaustive]
@@ -10,7 +11,11 @@ pub enum Error {
     #[error(transparent)]
     Authentication(#[from] AuthenticationError),
     #[error(transparent)]
+    Registration(#[from] RegistrationError),
+    #[error(transparent)]
     Rbac(#[from] pmrrbac::error::Error),
+    #[error("Configuration error: {0}")]
+    Configuration(Cow<'static, str>),
 }
 
 #[non_exhaustive]
@@ -39,4 +44,26 @@ pub enum AuthenticationError {
     UnknownUser,
     #[error("User has a misconfigured password")]
     MisconfiguredPassword,
+    #[error(transparent)]
+    ExternalAuth(#[from] ExternalAuthError),
+}
+
+#[non_exhaustive]
+#[derive(Debug, Error, PartialEq)]
+pub enum ExternalAuthError {
+    #[error("Error occurred while connecting to external auth: {0}")]
+    Connection(Cow<'static, str>),
+    #[error("Error occurred while parsing the response from external auth: {0}")]
+    Response(Cow<'static, str>),
+}
+
+#[non_exhaustive]
+#[derive(Debug, Error, PartialEq)]
+pub enum RegistrationError {
+    #[error("User name already exists")]
+    UserAlreadyExists,
+    #[error("Missing email")]
+    MissingEmail,
+    #[error(transparent)]
+    Password(#[from] PasswordError),
 }

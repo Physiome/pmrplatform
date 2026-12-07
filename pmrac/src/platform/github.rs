@@ -3,10 +3,10 @@ use camino::Utf8PathBuf;
 use clap::Parser;
 use serde::{Serialize, Deserialize};
 
+use crate::error::ExternalAuthError;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("Failed to parse access token")]
-    AccessTokenParse,
     #[error("Failed to access GitHub API")]
     Api,
     #[error("App ID must be provided")]
@@ -15,18 +15,18 @@ pub enum Error {
     ClientIdMissing,
     #[error("Client secret must be provided")]
     ClientSecretMissing,
-    #[error("Failed to exchange code for access token")]
-    CodeExchange,
+    #[error("DER file invalid")]
+    DerInvalid,
+    #[error("DER file not found")]
+    DerNotFound,
+    #[error("DER path must be provided")]
+    DerPathMissing,
+    #[error("Error reading DER file")]
+    DerReadError,
     #[error("Error creating JWT")]
     JwtError,
-    #[error("PEM file invalid")]
-    PemInvalid,
-    #[error("PEM file not found")]
-    PemNotFound,
-    #[error("PEM path must be provided")]
-    PemPathMissing,
-    #[error("Error reading PEM file")]
-    PemReadError,
+    #[error(transparent)]
+    ExternalAuth(#[from] ExternalAuthError),
 }
 
 /// Contain the basic configuration for a GitHub App.
@@ -39,8 +39,8 @@ pub struct GitHubConf {
     pub client_id: Option<String>,
     #[cfg_attr(feature = "clap", clap(long, value_name = "GITHUB_CLIENT_SECRET", env = "GITHUB_CLIENT_SECRET"))]
     pub client_secret: Option<String>,
-    #[cfg_attr(feature = "clap", clap(long, value_name = "GITHUB_PEM_PATH", env = "GITHUB_PEM_PATH"))]
-    pub pem_path: Option<Utf8PathBuf>,
+    #[cfg_attr(feature = "clap", clap(long, value_name = "GITHUB_DER_PATH", env = "GITHUB_DER_PATH"))]
+    pub der_path: Option<Utf8PathBuf>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -55,7 +55,7 @@ pub struct App {
     pub(super) app_id: i64,
     pub(super) client_id: String,
     pub(super) client_secret: String,
-    pub(super) pem_path: Utf8PathBuf,
+    pub(super) der_path: Utf8PathBuf,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -65,21 +65,21 @@ pub struct Claim {
     pub(super) iss: String,
 }
 
-/// An active GitHub App session.
-#[derive(Clone, Debug)]
-pub struct AppSession {
-    pub(super) app: App,
-    pub(super) pem: Vec<u8>,
-    pub(super) jwt: String,
-}
-
 #[derive(Clone, Debug, Deserialize)]
 pub struct User {
+    pub id: i64,
     pub login: String,
     pub email: Option<String>,
 }
 
-/// An active GitHub session bound to an access token.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Email {
+    pub email: String,
+    pub primary: bool,
+    pub verified: bool,
+}
+
+/// An active GitHub session bound to an user access token.
 #[derive(Clone, Debug)]
 pub struct TokenSession {
     pub(super) app: App,

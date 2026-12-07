@@ -566,6 +566,55 @@ async fn authenticate_credentials_into_session() -> anyhow::Result<()> {
 }
 
 #[async_std::test]
+async fn bind_via_external_provider() -> anyhow::Result<()> {
+    let platform = Builder::new()
+        .boxed_ac_platform(create_sqlite_backend().await?)
+        .build();
+
+    let ext_provider = "example_provider";
+    let ext_user_id_1 = "1337";
+    let email_addr_1 = "tester@example.com";
+
+    let ext_user_id_2 = "420";
+    let email_addr_2 = "another_user@example.com";
+
+    let _test_user_1 = platform.create_user("tester@example.com").await?;
+    let test_user_2 = platform.create_user("test_user_2").await?;
+    platform.backend().add_user_email(test_user_2.id(), "another_user@example.com").await?;
+
+    // The provided external information isn't currently bound to any user.
+    assert!(matches!(
+        platform.authenticate_user_by_ext_link(ext_provider, ext_user_id_1).await,
+        Err(Error::Authentication(AuthenticationError::UnknownUser)),
+    ));
+    assert!(matches!(
+        platform.authenticate_user_by_ext_link(ext_provider, ext_user_id_2).await,
+        Err(Error::Authentication(AuthenticationError::UnknownUser)),
+    ));
+
+    // The user's name may be bounded...
+    platform.bind_ext_linked_email_to_user(
+        ext_provider,
+        ext_user_id_1,
+        email_addr_1,
+    ).await?;
+    // Or there bounded email may be used too
+    platform.bind_ext_linked_email_to_user(
+        ext_provider,
+        ext_user_id_2,
+        email_addr_2,
+    ).await?;
+
+    // Both kinds of binding should work.
+    let user = platform.authenticate_user_by_ext_link(ext_provider, ext_user_id_1).await?;
+    assert_eq!(user.name(), "tester@example.com");
+    let user = platform.authenticate_user_by_ext_link(ext_provider, ext_user_id_2).await?;
+    assert_eq!(user.name(), "test_user_2");
+
+    Ok(())
+}
+
+#[async_std::test]
 async fn create_via_external_provider() -> anyhow::Result<()> {
     let platform = Builder::new()
         .boxed_ac_platform(create_sqlite_backend().await?)

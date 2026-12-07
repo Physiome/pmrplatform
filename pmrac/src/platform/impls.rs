@@ -122,7 +122,12 @@ impl Builder {
             pmrrbac_builder: self.pmrrbac_builder,
             session_factory: self.session_factory,
             #[cfg(feature = "github")]
-            github_conf: self.github_conf,
+            github_app: self.github_conf.to_app()
+                .map_err(|e| {
+                    log::error!("error with github configuration: {e}");
+                    e
+                })
+                .ok(),
         }))
     }
 }
@@ -145,10 +150,15 @@ impl Platform {
             .expect("the user should have been created"))
     }
 
-    // TODO eventually this might go away - the adminstrator will be using this
-    // platform directly and rarely will have to go through the user object, as
-    // the user object should typically be acquired as part of the session for
-    // the actual agent associated with that session.
+    pub async fn get_user_by_name(
+        &self,
+        username: &str,
+    ) -> Result<Option<User>, Error> {
+        let user = self.0.ac_platform.get_user_by_name(username).await?
+            .map(|user| User::new(self.clone(), user));
+        Ok(user)
+    }
+
     pub async fn get_user_by_id(
         &self,
         id: i64,
@@ -184,6 +194,19 @@ impl Platform {
         Ok(User::new(self.clone(), user))
     }
 
+    pub async fn get_linked_user_by_email_address<S>(
+        &self,
+        email_address: S,
+    ) -> Result<Option<User>, Error>
+    where
+        S: AsRef<str>,
+    {
+        if let Some(user) = self.0.ac_platform.get_user_by_email_address(email_address.as_ref()).await? {
+            return Ok(Some(User::new(self.clone(), user)));
+        }
+        Ok(None)
+    }
+
     pub async fn get_linked_user_by_email_addresses<I, S>(
         &self,
         email_addresses: I,
@@ -200,16 +223,47 @@ impl Platform {
         Ok(None)
     }
 
+    /// Given the external provider, the user id from the external provider, and the email address, create
+    /// a new user with the login under the email address, and bind the external provider/identifier and
+    /// the email address to the new user.
     pub async fn create_user_by_ext_linked_email(
         &self,
         ext_provider: impl AsRef<str>,
         ext_user_id: impl AsRef<str>,
         email_address: impl AsRef<str>,
     ) -> Result<User, Error> {
+        // 1. Create user account using the user's email address as the login name.
         let user = self.create_user(email_address.as_ref()).await?;
+        // 2. Also bind the email to the account.
+        // TODO There should be a method that creates the email request instead and force the user to verify
+        // before being able to log in.
         self.0.ac_platform.add_user_email(user.id(), email_address.as_ref()).await?;
+        // 3. Bind the external user identifier under the external provider to the new user.
         self.0.ac_platform.link_ext_user(user.id(), ext_provider.as_ref(), ext_user_id.as_ref()).await?;
         Ok(user)
+    }
+
+    /// Find the user linked by said email address or the user with a login equal to that email address, and
+    /// bind the resulting user to the external provider/identifier.  Returns `None` if no user is found, or
+    /// the user that got successfully bound.
+    pub async fn bind_ext_linked_email_to_user(
+        &self,
+        ext_provider: impl AsRef<str>,
+        ext_user_id: impl AsRef<str>,
+        email_address: impl AsRef<str>,
+    ) -> Result<Option<User>, Error> {
+        // TODO This really should go through a verification step, where a message should be generated
+        // by the login system to confirm the binding request.
+        let email_address = email_address.as_ref();
+        let user = if let Some(user) = self.get_linked_user_by_email_address(email_address).await? {
+            user
+        } else if let Some(user) = self.get_user_by_name(email_address).await? {
+            user
+        } else {
+            return Ok(None);
+        };
+        self.0.ac_platform.link_ext_user(user.id(), ext_provider.as_ref(), ext_user_id.as_ref()).await?;
+        Ok(Some(user))
     }
 
     pub async fn login_status(

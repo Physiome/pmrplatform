@@ -58,7 +58,7 @@ struct PlatformInner {
     pmrrbac_builder: PmrRbacBuilder,
     session_factory: SessionFactory,
     #[cfg(feature = "github")]
-    github_conf: github::GitHubConf,
+    github_app: Option<github::App>,
 }
 
 /// The pmrac [`Platform`].
