@@ -452,9 +452,9 @@ async fn github(platform: Platform, addr: SocketAddr) -> anyhow::Result<()> {
     ) -> Response {
         let _ = tx.0.0.send(true);
         let app = match platform.github_app() {
-            Ok(app) => app,
-            Err(e) => {
-                log::error!("error calling oauth_handler: {e}");
+            Some(app) => app,
+            None => {
+                log::error!("github application is not configured");
                 return (StatusCode::INTERNAL_SERVER_ERROR, "").into_response()
             }
         };
@@ -476,26 +476,36 @@ async fn github(platform: Platform, addr: SocketAddr) -> anyhow::Result<()> {
         };
         log::info!("received code: {code}");
 
-        let token_session = match app.make_token_session(code).await {
-            Ok(v) => v,
+        let user = match platform.register_and_authenticate_user_with_github_callback(code).await {
+            Ok(user) => user,
             Err(e) => {
-                log::error!("failed to exchange for access token: {e}");
+                log::error!("Error encountered while trying to authenticate code with callback: {e}");
                 return (StatusCode::FORBIDDEN, "").into_response()
             }
         };
-        log::info!("exchanged code for token_session: {token_session:?}");
 
-        match token_session.get_user().await {
-            Ok(user) => {
-                println!("hello {}, your email is {:?}", user.login, user.email);
-            }
-            Err(_) => log::error!("failed to get user"),
-        }
+        println!("You may be logged in via pmrac as {:?}", user.name());
+
+        // let token_session = match app.make_token_session(code).await {
+        //     Ok(v) => v,
+        //     Err(e) => {
+        //         log::error!("failed to exchange for access token: {e}");
+        //         return (StatusCode::FORBIDDEN, "").into_response()
+        //     }
+        // };
+        // log::info!("exchanged code for token_session: {token_session:?}");
+
+        // match token_session.get_user().await {
+        //     Ok(user) => {
+        //         println!("hello {}, your email is {:?}", user.login, user.email);
+        //     }
+        //     Err(_) => log::error!("failed to get user"),
+        // }
         (StatusCode::OK, "").into_response()
     }
 
-    let app = platform.github_app()?;
-    let session = app.make_session()?;
+    let app = platform.github_app()
+        .expect("github configuration missing");
 
     let (tx, rx) = watch::channel(false);
 

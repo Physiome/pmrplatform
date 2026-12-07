@@ -46,10 +46,14 @@ impl Platform {
         let email_addrs = token_session.get_emails().await
             .map_err(AuthenticationError::from)?;
 
-        let mut email_iter = email_addrs.iter().filter(|v| v.verified).peekable();
+        let mut email_iter = email_addrs.into_iter().filter(|v| v.verified).peekable();
         // Track the two different kinds of possible email addresses in the event user creation is required.
-        let verified_addr = email_iter.peek().map(|v| &v.email);
-        let mut primary_addr = None::<&String>;
+        let verified_addr = if let Some(v) = email_iter.peek() {
+            Some(v.email.clone())
+        } else {
+            None
+        };
+        let mut primary_addr = None::<String>;
 
         for item in email_iter {
             // 2.1. Found user with the same username as the email or the user linked by the email address,
@@ -66,7 +70,7 @@ impl Platform {
             }
             // Only record the first primary.
             if primary_addr.is_none() && item.primary {
-                primary_addr = Some(&item.email);
+                primary_addr = Some(item.email);
             }
         }
 
