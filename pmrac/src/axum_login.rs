@@ -7,6 +7,8 @@ pub struct Credentials {
 pub enum Authorization {
     LoginPassword(String, String),
     Token(String),
+    #[cfg(feature = "github")]
+    GitHubCallback(String),
 }
 
 mod impls;

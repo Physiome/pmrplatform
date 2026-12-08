@@ -451,13 +451,13 @@ async fn github(platform: Platform, addr: SocketAddr) -> anyhow::Result<()> {
         request: Request,
     ) -> Response {
         let _ = tx.0.0.send(true);
-        let app = match platform.github_app() {
-            Some(app) => app,
-            None => {
-                log::error!("github application is not configured");
-                return (StatusCode::INTERNAL_SERVER_ERROR, "").into_response()
-            }
-        };
+        // let app = match platform.github_app() {
+        //     Some(app) => app,
+        //     None => {
+        //         log::error!("github application is not configured");
+        //         return (StatusCode::INTERNAL_SERVER_ERROR, "").into_response()
+        //     }
+        // };
         let query = match serde_urlencoded::from_str::<HashMap<String, String>>(
             request.uri().query().unwrap_or_default(),
         ) {
@@ -476,7 +476,7 @@ async fn github(platform: Platform, addr: SocketAddr) -> anyhow::Result<()> {
         };
         log::info!("received code: {code}");
 
-        let user = match platform.register_and_authenticate_user_with_github_callback(code).await {
+        let user = match platform.get_or_register_user_with_github_callback(code).await {
             Ok(user) => user,
             Err(e) => {
                 log::error!("Error encountered while trying to authenticate code with callback: {e}");

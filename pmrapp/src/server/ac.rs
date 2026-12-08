@@ -1,4 +1,8 @@
-use axum::Extension;
+use axum::{
+    extract::Request,
+    response::{IntoResponse, Response},
+    Extension,
+};
 use axum_login::{
     AuthSession,
     Error as AxumLoginError,
@@ -16,6 +20,7 @@ use pmrcore::ac::{
     agent::Agent,
     user::User,
 };
+use std::collections::HashMap;
 use crate::{
     enforcement::PolicyState,
     error::{
@@ -101,15 +106,7 @@ impl Session {
         }
     }
 
-    pub async fn sign_in_with_login_password(
-        &mut self,
-        login: String,
-        password: String,
-    ) -> Result<Option<String>, AuthError> {
-        let creds = Credentials {
-            authorization: Authorization::LoginPassword(login, password),
-            origin: "localhost".to_string(),  // TODO plug in remote host
-        };
+    async fn sign_in(&mut self, creds: Credentials) -> Result<Option<String>, AuthError> {
         match self.0.authenticate(creds).await {
             Ok(Some(auth)) => {
                 self.0.login(&auth).await
@@ -130,6 +127,29 @@ impl Session {
             },
             Err(_) => Err(AuthError::InternalServerError),
         }
+    }
+
+    pub async fn sign_in_with_login_password(
+        &mut self,
+        login: String,
+        password: String,
+    ) -> Result<Option<String>, AuthError> {
+        let creds = Credentials {
+            authorization: Authorization::LoginPassword(login, password),
+            origin: "localhost".to_string(),  // TODO plug in remote host
+        };
+        self.sign_in(creds).await
+    }
+
+    pub async fn sign_in_with_github_callback_code(
+        &mut self,
+        code: String,
+    ) -> Result<Option<String>, AuthError> {
+        let creds = Credentials {
+            authorization: Authorization::GitHubCallback(code),
+            origin: "localhost".to_string(),  // TODO plug in remote host
+        };
+        self.sign_in(creds).await
     }
 
     pub async fn sign_out(&mut self) -> Result<(), AuthError> {
@@ -162,4 +182,24 @@ pub async fn session() -> Result<Session, AppError> {
         .0
         .into()
     )
+}
+
+// The following are GitHub endpoints which may benefit in being inside the pmrac package if it is to
+// include a standalone login flow for testing.
+
+pub async fn github_oauth_callback(
+    session: Extension<AuthSession<Platform>>,
+    request: Request,
+) -> Result<Response, AppError> {
+    let query = serde_urlencoded::from_str::<HashMap<String, String>>(
+        request.uri().query().unwrap_or_default()
+    )
+    .map_err(|_| AppError::Forbidden)?;
+
+    let code = query.get("code")
+        .ok_or_else(|| AppError::Forbidden)?;
+
+    Session::from(session.0).sign_in_with_github_callback_code(code.to_string()).await
+        .map_err(|_| AppError::Forbidden)?;
+    Ok("You are logged in.".into_response())
 }

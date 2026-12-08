@@ -28,6 +28,11 @@ impl AuthnBackend for Platform {
                 ).await?;
                 Ok(Some(session))
             }
+            #[cfg(feature = "github")]
+            Authorization::GitHubCallback(code) => {
+                let session = self.authenticate_user_with_github_callback(code, credentials.origin).await?;
+                Ok(Some(session))
+            }
             _ => unimplemented!(),
         }
     }

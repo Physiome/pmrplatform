@@ -12,7 +12,7 @@ dotenvy = { workspace = true }
 futures = { workspace = true }
 log = { workspace = true }
 pmrapp = { workspace = true, features = ["ssr"] }
-pmrac = { workspace = true, features = ["axum-login"] }
+pmrac = { workspace = true, features = ["axum-login", "github"] }
 pmrcore = { workspace = true }
 pmrctrl = { workspace = true, features = ["web"] }
 pmrdb = { workspace = true, features = ["sqlite"] }

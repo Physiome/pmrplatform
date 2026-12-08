@@ -8,6 +8,7 @@ use crate::{
         github::App,
         Platform,
     },
+    session::Session,
     user::User,
 };
 
@@ -19,7 +20,25 @@ impl Platform {
     }
 
     /// Authenticate a user with the code sent by GitHub to the callback handler.
-    pub async fn register_and_authenticate_user_with_github_callback(
+    ///
+    /// This currently implies creating a new user if the information provided does not lead to an existing
+    /// user, see [`get_or_register_user_with_github_callback`].
+    pub async fn authenticate_user_with_github_callback(
+        &self,
+        code: impl AsRef<str>,
+        origin: String,
+    ) -> Result<Session, Error> {
+        let user = self.get_or_register_user_with_github_callback(code).await?;
+        let session = self.new_user_session(user, origin).await?;
+        Ok(session)
+    }
+
+    /// Get or register user with the code provided by GitHub's callback.
+    ///
+    /// If the user is already bounded to a local user, return the user.  Otherwise the email provided will
+    /// be used to check to see if the user might also be registered here, if not, a new user will be created
+    /// using the verified (primary) email address as the login name.
+    pub async fn get_or_register_user_with_github_callback(
         &self,
         code: impl AsRef<str>,
     ) -> Result<User, Error> {
@@ -53,7 +72,7 @@ impl Platform {
         } else {
             None
         };
-        let mut primary_addr = None::<String>;
+        let mut primary_addr = None;
 
         for item in email_iter {
             // 2.1. Found user with the same username as the email or the user linked by the email address,

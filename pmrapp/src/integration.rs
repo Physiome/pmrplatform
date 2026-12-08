@@ -47,6 +47,7 @@ use crate::{
     error::AppError,
     exposure::api::WIZARD_FIELD_ROUTE,
     server::{
+        ac::github_oauth_callback,
         exposure::{
             aliased_exposure_archive_zip,
             exposure_file_data,
@@ -256,6 +257,8 @@ where
             .route("/api/index/{keyword}/{term}/", get(index::resources))
             .route("/api/search", post(index::resource_briefs))
 
+            .route("/login/oauth", get(github_oauth_callback))
+
             .route(WIZARD_FIELD_ROUTE, post(wizard_field_update));
 
         #[cfg(feature = "utoipa")]
@@ -309,7 +312,8 @@ where
                     platform.ac_platform_clone(),
                 )
                 .with_session_manager_layer(session_layer)
-                .with_bearer_token_endpoint("/api/bearer/from_login_password"),
+                .with_bearer_token_endpoint("/api/bearer/from_login_password")
+                .with_bearer_token_endpoint("/api/bearer/from_github"),
             );
 
         let cors = CorsLayer::new()

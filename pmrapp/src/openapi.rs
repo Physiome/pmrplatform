@@ -22,6 +22,7 @@ use crate::{
     ac::api::{
         __path_current_user,
         __path_bearer_from_login_password,
+        __path_bearer_from_github,
         __path_sign_in_with_login_password,
         __path_sign_out,
         __path_workflow_transition,
@@ -106,6 +107,7 @@ impl Modify for Security {
     paths(
         // Auth
         bearer_from_login_password,
+        bearer_from_github,
         current_user,
         sign_in_with_login_password,
         sign_out,

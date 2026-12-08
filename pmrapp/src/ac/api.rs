@@ -71,6 +71,48 @@ pub async fn bearer_from_login_password(
         .ok_or(AuthError::InternalServerError)?)
 }
 
+// this struct is a placeholder to help utoipa
+#[cfg(feature = "utoipa")]
+#[allow(dead_code)]
+#[derive(utoipa::ToSchema)]
+struct GitHubCode {
+    code: String,
+}
+
+/// Acquire a bearer token from code provided by GitHub's callback invocation.
+#[cfg_attr(feature = "utoipa", utoipa::path(
+    post,
+    path = "/api/bearer/from_github",
+    request_body(
+        description = r#"
+Acquire a bearer token from login/password.
+        "#,
+        content((
+            GitHubCode = "application/json",
+        )),
+    ),
+    responses((
+        status = 200,
+        content((
+            String = "application/json",
+            example = json!("abcdefghijkKJIHGFEDCBA"),
+        )),
+        description = "The bearer token.",
+    ), AppError),
+))]
+#[server(
+    endpoint = "bearer/from_github",
+    input = server_fn::codec::Json,
+)]
+pub async fn bearer_from_github(
+    code: String,
+) -> Result<String, AuthError> {
+    let mut session = session().await
+        .map_err(|_| AuthError::InternalServerError)?;
+    Ok(session.sign_in_with_github_callback_code(code).await?
+        .ok_or(AuthError::InternalServerError)?)
+}
+
 /// Sets a `SameSite=Strict` session cookie on success.
 #[cfg_attr(feature = "utoipa", utoipa::path(
     post,
