@@ -22,7 +22,7 @@ use crate::{
     ac::api::{
         __path_current_user,
         __path_bearer_from_login_password,
-        __path_bearer_from_github,
+        __path_bearer_from_oauth,
         __path_sign_in_with_login_password,
         __path_sign_out,
         __path_workflow_transition,
@@ -44,6 +44,7 @@ use crate::{
         __path_wizard_build_openapi,
     },
     server::{
+        ac::__path_auth_github,
         exposure::{
             __path_aliased_exposure_archive_zip,
             __path_exposure_file_data,
@@ -106,8 +107,9 @@ impl Modify for Security {
     info(description = "OpenAPI description for pmrplatform"),
     paths(
         // Auth
+        auth_github,
         bearer_from_login_password,
-        bearer_from_github,
+        bearer_from_oauth,
         current_user,
         sign_in_with_login_password,
         sign_out,

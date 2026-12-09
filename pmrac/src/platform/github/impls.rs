@@ -61,6 +61,14 @@ impl App {
         format!("https://github.com/login/oauth/authorize?client_id={}", self.client_id)
     }
 
+    pub fn login_uri(&self) -> String {
+        "https://github.com/login/oauth/authorize".to_string()
+    }
+
+    pub fn client_id(&self) -> String {
+        self.client_id.clone()
+    }
+
     async fn request_access_token(&self, code: &str) -> Result<AccessToken, ExternalAuthError> {
         let params = [
             ("client_id", self.client_id.as_str()),

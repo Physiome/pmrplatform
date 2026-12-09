@@ -75,20 +75,21 @@ pub async fn bearer_from_login_password(
 #[cfg(feature = "utoipa")]
 #[allow(dead_code)]
 #[derive(utoipa::ToSchema)]
-struct GitHubCode {
+struct OAuthCodeIss {
     code: String,
+    iss: String,
 }
 
-/// Acquire a bearer token from code provided by GitHub's callback invocation.
+/// Acquire a bearer token from code provided by OAuth2 invocation.
 #[cfg_attr(feature = "utoipa", utoipa::path(
     post,
-    path = "/api/bearer/from_github",
+    path = "/api/bearer/from_oauth",
     request_body(
         description = r#"
-Acquire a bearer token from login/password.
+Acquire a bearer token from OAuth2 invocation.
         "#,
         content((
-            GitHubCode = "application/json",
+            OAuthCodeIss = "application/json",
         )),
     ),
     responses((
@@ -101,16 +102,25 @@ Acquire a bearer token from login/password.
     ), AppError),
 ))]
 #[server(
-    endpoint = "bearer/from_github",
+    endpoint = "bearer/from_oauth",
     input = server_fn::codec::Json,
 )]
-pub async fn bearer_from_github(
+pub async fn bearer_from_oauth(
     code: String,
+    iss: String,
 ) -> Result<String, AuthError> {
     let mut session = session().await
         .map_err(|_| AuthError::InternalServerError)?;
-    Ok(session.sign_in_with_github_callback_code(code).await?
-        .ok_or(AuthError::InternalServerError)?)
+    if iss == "https://github.com/login/oauth" {
+        Ok(session
+            .sign_in_with_github_callback_code(code)
+            .await?
+            // If the bearerTokenAuthManagerLayer didn't set this endpoint up via with_bearer_token_endpoint.
+            .ok_or(AuthError::InternalServerError)?
+        )
+    } else {
+        return Err(AuthError::InvalidCredentials);
+    }
 }
 
 /// Sets a `SameSite=Strict` session cookie on success.

@@ -1,7 +1,8 @@
 use axum::{
     extract::Request,
+    http::header,
     response::{IntoResponse, Response},
-    Extension,
+    Extension, Json,
 };
 use axum_login::{
     AuthSession,
@@ -20,6 +21,7 @@ use pmrcore::ac::{
     agent::Agent,
     user::User,
 };
+use serde::{Serialize, Deserialize};
 use std::collections::HashMap;
 use crate::{
     enforcement::PolicyState,
@@ -112,12 +114,16 @@ impl Session {
                 self.0.login(&auth).await
                     .map_err(|_| AuthError::InternalServerError)?;
 
+                // TODO Need to change the API so that login endpoints that do expect this to work,
+                // an appropriate error is returned.
                 if let Ok(session) = leptos_axum::extract::<BearerTokenSession>().await {
                     session.save().await
                         .map_err(|_| AuthError::InternalServerError)?;
                     Ok(Some(session.encode_token()
                         .ok_or(AuthError::InternalServerError)?))
                 } else {
+                    // Note that if the user isn't expecting to present a bearer token, this response is
+                    // intended as the session is saved by the middleware.
                     Ok(None)
                 }
             },
@@ -184,22 +190,63 @@ pub async fn session() -> Result<Session, AppError> {
     )
 }
 
-// The following are GitHub endpoints which may benefit in being inside the pmrac package if it is to
-// include a standalone login flow for testing.
-
-pub async fn github_oauth_callback(
+pub async fn oauth_callback(
     session: Extension<AuthSession<Platform>>,
     request: Request,
 ) -> Result<Response, AppError> {
-    let query = serde_urlencoded::from_str::<HashMap<String, String>>(
+    let mut query = serde_urlencoded::from_str::<HashMap<String, String>>(
         request.uri().query().unwrap_or_default()
     )
     .map_err(|_| AppError::Forbidden)?;
 
-    let code = query.get("code")
-        .ok_or_else(|| AppError::Forbidden)?;
+    let code = query.remove("code").ok_or(AppError::Forbidden)?;
+    let iss = query.remove("iss").ok_or(AppError::Forbidden)?;
 
-    Session::from(session.0).sign_in_with_github_callback_code(code.to_string()).await
-        .map_err(|_| AppError::Forbidden)?;
-    Ok("You are logged in.".into_response())
+    // Call the correct handler identified by the returned ISS.
+    if iss == "https://github.com/login/oauth" {
+        Session::from(session)
+            .sign_in_with_github_callback_code(code)
+            .await
+            .map_err(|_| AppError::Forbidden)?;
+    } else {
+        return Err(AppError::Forbidden);
+    }
+    // Instead of a redirect, use the refresh header to force the browser to also send the cookie that
+    // just got set.
+    // Ok(Redirect::temporary("/").into_response())
+    Ok((
+        [
+            (header::REFRESH, "0; url=/"),
+            (header::CONTENT_TYPE, "text/html"),
+        ],
+        "<html><body>You are now logged in and are being redirected. If you are not redirected please use <a href=\"/\">this link</a>.</body></html>",
+    ).into_response())
+}
+
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AuthTarget {
+    client_id: String,
+    target: String,
+}
+
+#[cfg_attr(feature = "utoipa", utoipa::path(
+    get,
+    path = "/api/auth/github",
+    responses((
+        status = 200,
+        description = "GitHub login information",
+        body = AuthTarget,
+    ), AppError),
+))]
+pub async fn auth_github(
+    session: Extension<AuthSession<Platform>>,
+) -> Result<Json<AuthTarget>, AppError> {
+    let app = session.backend
+        .github_app()
+        .ok_or(AppError::InternalServerError)?;
+    Ok(Json(AuthTarget {
+        client_id: app.client_id(),
+        target: app.login_uri(),
+    }))
 }
